@@ -1,4 +1,4 @@
-# blip.vim
+# vibe.vim
 
 A macOS notch app for terminal-native [Claude Code](https://www.anthropic.com/claude-code) users. Surfaces Claude's last assistant reply, an animated walking pet, and interactive `AskUserQuestion` / plan-mode pickers in the notch. Peripheral awareness of your sessions while you're working in any other app.
 
@@ -32,37 +32,37 @@ A macOS notch app for terminal-native [Claude Code](https://www.anthropic.com/cl
 ### Homebrew (recommended)
 
 ```bash
-brew tap alkautsarf/tap
-brew install --head alkautsarf/tap/blip
+brew tap SyaugiAlkaf/tap
+brew install --head SyaugiAlkaf/tap/vibe
 ```
 
 The tap builds from source on install (~30s). To pull the latest later:
 
 ```bash
-brew upgrade --fetch-HEAD alkautsarf/tap/blip
+brew upgrade --fetch-HEAD SyaugiAlkaf/tap/vibe
 ```
 
 ### From source
 
 ```bash
-git clone https://github.com/alkautsarf/blip ~/Documents/blip.vim
-cd ~/Documents/blip.vim
+git clone https://github.com/SyaugiAlkaf/vibe ~/Documents/vibe.vim
+cd ~/Documents/vibe.vim
 swift build -c release
-ln -sf "$PWD/.build/release/Blip" ~/.local/bin/blip
+ln -sf "$PWD/.build/release/Vibe" ~/.local/bin/vibe
 ```
 
 ### First-run setup
 
 ```bash
-blip install   # assembles Blip.app, wires hooks, loads LaunchAgent, starts
-blip doctor    # verify everything's connected
+vibe install   # assembles Vibe.app, wires hooks, loads LaunchAgent, starts
+vibe doctor    # verify everything's connected
 ```
 
-`blip install` is the single command that does everything — it builds the `.app` bundle at `~/Applications/Blip.app`, wires Claude Code hooks, installs the LaunchAgent so blip auto-starts at login, and kicks the service off.
+`vibe install` is the single command that does everything — it builds the `.app` bundle at `~/Applications/Vibe.app`, wires Claude Code hooks, installs the LaunchAgent so vibe auto-starts at login, and kicks the service off.
 
 Grant Accessibility permission on first launch so global hotkeys fire from inside tmux:
 
-> System Settings → Privacy & Security → Accessibility → **Blip.app**
+> System Settings → Privacy & Security → Accessibility → **Vibe.app**
 
 Because the bundle lives at a stable path with a stable identifier, the grant persists across every future `brew upgrade` — no need to re-toggle.
 
@@ -93,23 +93,23 @@ All chords use `⌃⌥` (Control+Option) as the base.
 ### CLI
 
 ```
-blip start              # launch app (logs to ~/Library/Logs/blip.log)
-blip stop               # SIGTERM then SIGKILL on timeout
-blip restart            # stop + start
-blip status             # pid + socket + install + config
-blip install            # wire hooks into ~/.claude/settings.json
-blip uninstall          # restore settings.json byte-perfect
-blip config show        # print current config
-blip config get <key>   # read one value
-blip config set <k> <v> # write one value
-blip config reset       # restore defaults
-blip doctor             # health checklist
-blip log                # tail ~/Library/Logs/blip.log
+vibe start              # launch app (logs to ~/Library/Logs/vibe.log)
+vibe stop               # SIGTERM then SIGKILL on timeout
+vibe restart            # stop + start
+vibe status             # pid + socket + install + config
+vibe install            # wire hooks into ~/.claude/settings.json
+vibe uninstall          # restore settings.json byte-perfect
+vibe config show        # print current config
+vibe config get <key>   # read one value
+vibe config set <k> <v> # write one value
+vibe config reset       # restore defaults
+vibe doctor             # health checklist
+vibe log                # tail ~/Library/Logs/vibe.log
 ```
 
 ### Config file
 
-Lives at `~/.config/blip/config.json`. Missing file or missing keys fall back to defaults — the app never refuses to start because of a config issue.
+Lives at `~/.config/vibe/config.json`. Missing file or missing keys fall back to defaults — the app never refuses to start because of a config issue.
 
 ```json
 {
@@ -135,13 +135,13 @@ Lives at `~/.config/blip/config.json`. Missing file or missing keys fall back to
 
 ## Tmux integration
 
-blip's **jump-to-pane** routes by what kind of session the focused row represents:
+vibe's **jump-to-pane** routes by what kind of session the focused row represents:
 
-1. **Tmux-anchored rows** (interactive `claude` sessions blip picked up from a `tmux list-panes` scan): jump via the pane id directly. blip calls `tmux display-message -t %paneId -p '#{session_name}:#{window_index}.#{pane_index}'` to resolve the canonical target, then `tmux switch-client`. No tmux config required.
-2. **Background-agent rows** (sessions hosted by `claude agents`): blip opens a fresh tmux window running `claude attach <short-id>` and switches to it. The window self-destructs when you detach (`←` on an empty prompt), so attach views never accumulate.
+1. **Tmux-anchored rows** (interactive `claude` sessions vibe picked up from a `tmux list-panes` scan): jump via the pane id directly. vibe calls `tmux display-message -t %paneId -p '#{session_name}:#{window_index}.#{pane_index}'` to resolve the canonical target, then `tmux switch-client`. No tmux config required.
+2. **Background-agent rows** (sessions hosted by `claude agents`): vibe opens a fresh tmux window running `claude attach <short-id>` and switches to it. The window self-destructs when you detach (`←` on an empty prompt), so attach views never accumulate.
 3. **CWD fallback** (legacy path, used only when neither route above applies): matches by tmux pane option `@cwd` on the originating cwd, or by window name `c:<basename>`.
 
-The first two routes work out of the box. The `@cwd` fallback is optional — only relevant for unusual setups where blip can't otherwise resolve the pane.
+The first two routes work out of the box. The `@cwd` fallback is optional — only relevant for unusual setups where vibe can't otherwise resolve the pane.
 
 ### Optional: legacy `@cwd` fallback
 
@@ -155,22 +155,22 @@ set-hook -g after-send-keys        'set-option -p @cwd "#{pane_current_path}"'
 
 Reload with `tmux source-file ~/.tmux.conf`.
 
-Alternatively, rename project windows to `c:<basename>` (e.g. `tmux rename-window c:blip.vim` inside `~/Documents/blip.vim`) and the fallback will match on the window-name convention.
+Alternatively, rename project windows to `c:<basename>` (e.g. `tmux rename-window c:vibe.vim` inside `~/Documents/vibe.vim`) and the fallback will match on the window-name convention.
 
 ---
 
 ## Hook absorption
 
-`blip install` consolidates these existing hook patterns into one entry per event:
+`vibe install` consolidates these existing hook patterns into one entry per event:
 
 - **Sound playback** (`afplay <wav>` gated on `~/.claude/.sound-disabled`)
 - **Tmux statusline file** (`/tmp/claude-notif-msg.txt`)
 
-Custom routing hooks (BROWSER keyword detection, TEAM routing, etc.) are left untouched. `blip uninstall` produces a byte-identical `settings.json` diff — useful to verify that removal is clean.
+Custom routing hooks (BROWSER keyword detection, TEAM routing, etc.) are left untouched. `vibe uninstall` produces a byte-identical `settings.json` diff — useful to verify that removal is clean.
 
 ### Optional: sound files
 
-blip will play these WAVs if present, silently skip otherwise. Ship your own or copy from any source into `~/Library/Sounds/`:
+vibe will play these WAVs if present, silently skip otherwise. Ship your own or copy from any source into `~/Library/Sounds/`:
 
 | File | When it plays |
 |---|---|
@@ -186,7 +186,7 @@ Three flag files let you opt out without uninstalling:
 ```bash
 touch ~/.claude/.sound-disabled        # silence afplay
 touch ~/.claude/.notif-file-disabled   # skip /tmp/claude-notif-msg.txt
-touch ~/.claude/.blip-disabled         # bypass the bridge entirely (no notch)
+touch ~/.claude/.vibe-disabled         # bypass the bridge entirely (no notch)
 ```
 
 Remove the flag file to re-enable.
@@ -199,12 +199,12 @@ Four binaries built from one Swift package:
 
 | Binary | Role |
 |---|---|
-| `Blip` | Unified CLI (start/stop/install/config/doctor) |
-| `BlipApp` | Long-running notch app + bridge listener |
-| `BlipHooks` | Short-lived hook CLI invoked by Claude Code |
-| `BlipSetup` | Install/uninstall helper (low-level; `Blip` wraps this) |
+| `Vibe` | Unified CLI (start/stop/install/config/doctor) |
+| `VibeApp` | Long-running notch app + bridge listener |
+| `VibeHooks` | Short-lived hook CLI invoked by Claude Code |
+| `VibeSetup` | Install/uninstall helper (low-level; `Vibe` wraps this) |
 
-Communication is over a Unix domain socket at `~/Library/Application Support/blip/bridge.sock` (newline-delimited JSON). Hook events forward fire-and-forget; `AskUserQuestion` and plan-mode pickers block on a request/response round-trip.
+Communication is over a Unix domain socket at `~/Library/Application Support/vibe/bridge.sock` (newline-delimited JSON). Hook events forward fire-and-forget; `AskUserQuestion` and plan-mode pickers block on a request/response round-trip.
 
 Transcript I/O never blocks the main actor — tail-read for last-turn lookups (fast even on 300 MB+ JSONL), streaming chunked scan for cumulative token counts.
 
@@ -217,7 +217,7 @@ Transcript I/O never blocks the main actor — tail-read for last-turn lookups (
 - [tmux](https://github.com/tmux/tmux)
 - [Claude Code CLI](https://docs.anthropic.com/claude/docs/claude-code)
 
-Works on both notched MacBooks (MBP 14/16 M-series) and external displays without a hardware notch — on the latter, blip draws a synthetic pill at the top center of the screen.
+Works on both notched MacBooks (MBP 14/16 M-series) and external displays without a hardware notch — on the latter, vibe draws a synthetic pill at the top center of the screen.
 
 ---
 
@@ -225,13 +225,13 @@ Works on both notched MacBooks (MBP 14/16 M-series) and external displays withou
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Notch never appears | App not running | `blip start && blip doctor` |
-| Hotkeys don't fire | Accessibility not granted | System Settings → Privacy & Security → Accessibility → BlipApp |
+| Notch never appears | App not running | `vibe start && vibe doctor` |
+| Hotkeys don't fire | Accessibility not granted | System Settings → Privacy & Security → Accessibility → VibeApp |
 | Jump goes nowhere | Tmux `@cwd` not set and no `c:<basename>` window | See [Tmux integration](#tmux-integration) |
-| Preview stays stale | Old BlipApp still running | `blip restart` |
-| Everything broken | Hook contamination | `blip uninstall && blip install && blip restart` |
+| Preview stays stale | Old VibeApp still running | `vibe restart` |
+| Everything broken | Hook contamination | `vibe uninstall && vibe install && vibe restart` |
 
-`blip doctor` is the catchall — it reports install state, hook wiring, sound file presence, socket reachability, and tmux detection.
+`vibe doctor` is the catchall — it reports install state, hook wiring, sound file presence, socket reachability, and tmux detection.
 
 ---
 

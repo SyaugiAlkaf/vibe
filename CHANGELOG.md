@@ -9,17 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Nested-invocation suppression.** When a parent hook script (e.g. a PreToolUse judge) spawns `claude -p` as an LLM sub-agent, every hook event the child fires used to surface in the notch, write the tmux statusline, register a phantom session in the roster, and play the full per-event sound bank. Pollution was audible/visible 5+ times per spawn. New convention: the parent script exports `BLIP_HOOK_SOURCE=<name>` before invoking `claude`; the child inherits it; BlipHooks short-circuits the bridge forward, statusline write, heartbeat, AskUserQuestion picker, and ExitPlanMode peek for the whole sub-run. A single bip plays on the child's `SessionStart` and `Stop` to bookend the sub-run (file: `~/Library/Sounds/blip-bip/bip.wav`, missing-file silent fallback). Future hooks just need to export the same env var to inherit the suppression — no BlipHooks change required.
+- **Nested-invocation suppression.** When a parent hook script (e.g. a PreToolUse judge) spawns `claude -p` as an LLM sub-agent, every hook event the child fires used to surface in the notch, write the tmux statusline, register a phantom session in the roster, and play the full per-event sound bank. Pollution was audible/visible 5+ times per spawn. New convention: the parent script exports `VIBE_HOOK_SOURCE=<name>` before invoking `claude`; the child inherits it; VibeHooks short-circuits the bridge forward, statusline write, heartbeat, AskUserQuestion picker, and ExitPlanMode peek for the whole sub-run. A single bip plays on the child's `SessionStart` and `Stop` to bookend the sub-run (file: `~/Library/Sounds/vibe-bip/bip.wav`, missing-file silent fallback). Future hooks just need to export the same env var to inherit the suppression — no VibeHooks change required.
 
 ## [0.5.0] - 2026-05-12
 
 ### Added
 
-- **Roster-aware sessions overview.** The overview now reads `~/.claude/daemon/roster.json` every reconcile tick and surfaces every `claude agents` bg session — including idle ones that haven't fired a hook in blip's lifetime. Previously a bg session only appeared in blip after its first prompt cycle, so freshly-dispatched workers and long-idle ones stayed invisible.
-- **Bg session jump via `claude attach`.** Pressing ⌃⌥ Enter on a bg row opens a fresh tmux window running `claude attach <short-id>` and switches the tmux client to it. The window self-destructs on detach (`←`), so attach views are ephemeral and never accumulate. The claude binary is resolved to an absolute path (`~/.local/bin/claude` → `/opt/homebrew/bin/claude` → `/usr/local/bin/claude`) so the launchd-spawned BlipApp's `tmux new-window` command actually finds it — `/bin/sh` (tmux's default exec shell) doesn't source the user's login profile and lacks `~/.local/bin` on PATH.
+- **Roster-aware sessions overview.** The overview now reads `~/.claude/daemon/roster.json` every reconcile tick and surfaces every `claude agents` bg session — including idle ones that haven't fired a hook in vibe's lifetime. Previously a bg session only appeared in vibe after its first prompt cycle, so freshly-dispatched workers and long-idle ones stayed invisible.
+- **Bg session jump via `claude attach`.** Pressing ⌃⌥ Enter on a bg row opens a fresh tmux window running `claude attach <short-id>` and switches the tmux client to it. The window self-destructs on detach (`←`), so attach views are ephemeral and never accumulate. The claude binary is resolved to an absolute path (`~/.local/bin/claude` → `/opt/homebrew/bin/claude` → `/usr/local/bin/claude`) so the launchd-spawned VibeApp's `tmux new-window` command actually finds it — `/bin/sh` (tmux's default exec shell) doesn't source the user's login profile and lacks `~/.local/bin` on PATH.
 - **PaneId-based tmux jump.** Tmux-anchored rows resolve their target via `tmux display-message -t %paneId -p '#{session_name}:#{window_index}.#{pane_index}'` instead of the legacy `@cwd` pane-variable lookup. The `claude agents` dashboard window and any freshly-opened session jump cleanly without needing the `c:<repo>` window-name convention.
 - **Label priority chain.** Display tags resolve as: agents-supplied session name from `~/.claude/jobs/<short>/state.json` → enclosing git repo basename via `git rev-parse --git-common-dir` (so worktrees resolve to the parent repo, not the worktree directory) → cwd basename. Falls back to a cwd-basename suffix on residual conflicts when two entries land on the same tag.
-- **Transcript-mtime fast path for "working" detection.** If a session's JSONL was written in the last 15s and no Stop hook landed in the last 5s, the row reads `working` regardless of the hook flag. Catches bg sessions blip joined mid-turn (synthesized from the roster) and interactive sessions where the `UserPromptSubmit` hook fired before blip restarted. The 5s post-Stop guard prevents brief "working" flashes during Claude's session-summary metadata writes after a turn ends.
+- **Transcript-mtime fast path for "working" detection.** If a session's JSONL was written in the last 15s and no Stop hook landed in the last 5s, the row reads `working` regardless of the hook flag. Catches bg sessions vibe joined mid-turn (synthesized from the roster) and interactive sessions where the `UserPromptSubmit` hook fired before vibe restarted. The 5s post-Stop guard prevents brief "working" flashes during Claude's session-summary metadata writes after a turn ends.
 
 ### Changed
 
@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Subagent ghost rows.** Child claude processes spawned via Task() inherit the parent's `TMUX_PANE` env var, so their Stop hooks land in blip carrying the parent's pane id but the subdir's cwd. blip used to surface them as separate rows tagged with the subdir's basename (e.g. `aurelia` from a `.../anima/apps/web/public/aurelia` subagent invocation). Now reconcile evicts entries whose recorded cwd doesn't match the live pane's current path — the pane's `pane_current_path` is anchored to the parent's launch dir while claude runs foreground, so the mismatch is a reliable "this row is a child, not the actual occupant" signal.
+- **Subagent ghost rows.** Child claude processes spawned via Task() inherit the parent's `TMUX_PANE` env var, so their Stop hooks land in vibe carrying the parent's pane id but the subdir's cwd. vibe used to surface them as separate rows tagged with the subdir's basename (e.g. `aurelia` from a `.../anima/apps/web/public/aurelia` subagent invocation). Now reconcile evicts entries whose recorded cwd doesn't match the live pane's current path — the pane's `pane_current_path` is anchored to the parent's launch dir while claude runs foreground, so the mismatch is a reliable "this row is a child, not the actual occupant" signal.
 - **Prewarmed spare daemons no longer surface.** Workers with `dispatch.source == "spare"` hold a sessionId slot in roster.json but aren't user-dispatched sessions; they previously appeared as mysterious `Documents`-style rows tied to wherever the supervisor was launched from.
 - **Bg jump routes correctly from `.preview` and `.stack` states.** Auto-surfaced preview rows used to fall through to the legacy cwd-matching jump, which would land in an unrelated interactive pane that happened to share the bg session's cwd. The bg-attach + paneId routing is now uniform across `.sessions`, `.preview`, `.stack`, and `.peek` — `AppModel.currentJumpEntry()` resolves the focused entry per state and `JumpCoordinator` applies the same routing chain everywhere.
 - **`Documents` phantom from the agents dashboard removed.** Initially the dashboard pane was rendered as a `Documents` row (cwd basename of `~/Documents`); the `agents` label override later mapped it to `agents`, but the row was still double-counting. Filtering at the scanner removes it entirely.
@@ -48,13 +48,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `blip doctor` and `blip status` reported "App is running: no" even when blip was alive — both commands only consulted `~/Library/Application Support/blip/blip.pid`, which is written by the direct-spawn code path but not by the LaunchAgent (the normal case since 0.4.0). Added `LaunchAgent.runningPid()` that parses `launchctl print gui/<uid>/com.elpabl0.blip` for the live pid, and made both commands prefer it before falling back to the pid file. Also swapped the dead `blipv.im/troubleshooting` URL printed at the end of `blip doctor` for the real `github.com/alkautsarf/blip#troubleshooting` anchor.
+- `vibe doctor` and `vibe status` reported "App is running: no" even when vibe was alive — both commands only consulted `~/Library/Application Support/vibe/vibe.pid`, which is written by the direct-spawn code path but not by the LaunchAgent (the normal case since 0.4.0). Added `LaunchAgent.runningPid()` that parses `launchctl print gui/<uid>/com.elpabl0.vibe` for the live pid, and made both commands prefer it before falling back to the pid file. Also swapped the dead `vibev.im/troubleshooting` URL printed at the end of `vibe doctor` for the real `github.com/SyaugiAlkaf/vibe#troubleshooting` anchor.
 
 ## [0.4.2] - 2026-04-21
 
 ### Fixed
 
-- `blip install` recorded the hook binary at its versioned brew cellar path (`/opt/homebrew/Cellar/blip/HEAD-<sha>/bin/BlipHooks`), so the next `brew upgrade` left Claude Code trying to exec a deleted file — every hook event failed with "No such file or directory" and nothing (notch, sounds, overview) worked until `blip uninstall && blip install` was run manually. Two fixes in one: (1) added `ExecutableLookup.stableSibling(_:)` that prefers the brew-stable `/opt/homebrew/bin/<name>` symlink over the cellar path when the resolved binary lives under a Cellar/, so freshly-registered hooks now use a path that survives cellar rotations; (2) `blip install` is no longer blindly idempotent — if the manifest's recorded hook path no longer exists or differs from what we'd freshly resolve, it auto-reinstalls. Covers both existing-stale-state and future-upgrade scenarios.
+- `vibe install` recorded the hook binary at its versioned brew cellar path (`/opt/homebrew/Cellar/vibe/HEAD-<sha>/bin/VibeHooks`), so the next `brew upgrade` left Claude Code trying to exec a deleted file — every hook event failed with "No such file or directory" and nothing (notch, sounds, overview) worked until `vibe uninstall && vibe install` was run manually. Two fixes in one: (1) added `ExecutableLookup.stableSibling(_:)` that prefers the brew-stable `/opt/homebrew/bin/<name>` symlink over the cellar path when the resolved binary lives under a Cellar/, so freshly-registered hooks now use a path that survives cellar rotations; (2) `vibe install` is no longer blindly idempotent — if the manifest's recorded hook path no longer exists or differs from what we'd freshly resolve, it auto-reinstalls. Covers both existing-stale-state and future-upgrade scenarios.
 
 ## [0.4.1] - 2026-04-21
 
@@ -66,27 +66,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Distribution**: blip now ships as a proper `.app` bundle at `~/Applications/Blip.app` instead of a raw Mach-O in `/opt/homebrew/bin/`. The bundle has a stable `CFBundleIdentifier=com.elpabl0.blip` and is ad-hoc signed with an explicit designated requirement `identifier "com.elpabl0.blip"`. macOS TCC keys grants by the DR, so the Accessibility permission now persists forever across `brew upgrade` — grant once on first install, never again. Previously every brew upgrade moved the binary to a new cellar path (`HEAD-<sha>/bin/BlipApp`) and changed its cdhash, which TCC treated as a completely new app.
-- **`blip install`** now does full setup: assembles/refreshes the bundle, wires Claude Code hooks (existing), writes `~/Library/LaunchAgents/com.elpabl0.blip.plist` pointing inside the bundle, and `launchctl bootstrap`s the service so blip auto-starts on login and respawns on crash. Single command replaces the previous `blip install` + manual `launchctl load`.
-- **`blip uninstall`** now tears down the bundle + LaunchAgent in addition to the hooks (best-effort, continues through each step even on partial failure).
-- **`blip start` / `stop` / `restart`** prefer launchctl when the LaunchAgent is loaded, falling back to direct spawn/PID-kill only for dev workflows without the agent.
-- New `BlipSetup bundle-refresh` subcommand — called from the brew formula's `post_install` hook to rebuild the bundle from the freshly-compiled binary and re-sign with the stable DR. If the LaunchAgent is loaded, also kickstarts the service so the running process picks up the new binary automatically.
+- **Distribution**: vibe now ships as a proper `.app` bundle at `~/Applications/Vibe.app` instead of a raw Mach-O in `/opt/homebrew/bin/`. The bundle has a stable `CFBundleIdentifier=com.elpabl0.vibe` and is ad-hoc signed with an explicit designated requirement `identifier "com.elpabl0.vibe"`. macOS TCC keys grants by the DR, so the Accessibility permission now persists forever across `brew upgrade` — grant once on first install, never again. Previously every brew upgrade moved the binary to a new cellar path (`HEAD-<sha>/bin/VibeApp`) and changed its cdhash, which TCC treated as a completely new app.
+- **`vibe install`** now does full setup: assembles/refreshes the bundle, wires Claude Code hooks (existing), writes `~/Library/LaunchAgents/com.elpabl0.vibe.plist` pointing inside the bundle, and `launchctl bootstrap`s the service so vibe auto-starts on login and respawns on crash. Single command replaces the previous `vibe install` + manual `launchctl load`.
+- **`vibe uninstall`** now tears down the bundle + LaunchAgent in addition to the hooks (best-effort, continues through each step even on partial failure).
+- **`vibe start` / `stop` / `restart`** prefer launchctl when the LaunchAgent is loaded, falling back to direct spawn/PID-kill only for dev workflows without the agent.
+- New `VibeSetup bundle-refresh` subcommand — called from the brew formula's `post_install` hook to rebuild the bundle from the freshly-compiled binary and re-sign with the stable DR. If the LaunchAgent is loaded, also kickstarts the service so the running process picks up the new binary automatically.
 
 ### Migration
 
-After upgrading to 0.4.0: `blip install` once, grant Accessibility to **Blip.app** when macOS prompts, then remove the stale "BlipApp" rows from System Settings → Privacy & Security → Accessibility. Future upgrades are zero-touch for permissions.
+After upgrading to 0.4.0: `vibe install` once, grant Accessibility to **Vibe.app** when macOS prompts, then remove the stale "VibeApp" rows from System Settings → Privacy & Security → Accessibility. Future upgrades are zero-touch for permissions.
 
 ## [0.3.4] - 2026-04-21
 
 ### Fixed
 
-- Notch overlay was eating mouse clicks across a 900×300pt strip at the top of the display — the panel is sized oversized to let SwiftUI morph between states without resizing, but `ignoresMouseEvents = false` meant the transparent padding intercepted menu-bar icon clicks and window close buttons that fell within its bounds. Flipped to `ignoresMouseEvents = true`; blip is entirely hotkey-driven so no interactive surface is lost
+- Notch overlay was eating mouse clicks across a 900×300pt strip at the top of the display — the panel is sized oversized to let SwiftUI morph between states without resizing, but `ignoresMouseEvents = false` meant the transparent padding intercepted menu-bar icon clicks and window close buttons that fell within its bounds. Flipped to `ignoresMouseEvents = true`; vibe is entirely hotkey-driven so no interactive surface is lost
 
 ## [0.3.3] - 2026-04-21
 
 ### Fixed
 
-- Focus-aware suppression silently failed when BlipApp was auto-started via LaunchAgent — launchd spawns processes with a bare `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, so `env tmux …` couldn't find tmux at `/opt/homebrew/bin/tmux`, `TmuxShell.run` threw, and `isPaneFocused` returned false for every query. `TmuxShell.run` now prepends `/opt/homebrew/bin:/usr/local/bin` to the subprocess PATH so tmux resolves regardless of whether blip was started by launchctl or a shell
+- Focus-aware suppression silently failed when VibeApp was auto-started via LaunchAgent — launchd spawns processes with a bare `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, so `env tmux …` couldn't find tmux at `/opt/homebrew/bin/tmux`, `TmuxShell.run` threw, and `isPaneFocused` returned false for every query. `TmuxShell.run` now prepends `/opt/homebrew/bin:/usr/local/bin` to the subprocess PATH so tmux resolves regardless of whether vibe was started by launchctl or a shell
 
 ## [0.3.2] - 2026-04-21
 
@@ -121,11 +121,11 @@ After upgrading to 0.4.0: `blip install` once, grant Accessibility to **Blip.app
 - Settle pause — pet stands still at home for 1.5s after entering walking mode before the traversal starts (reads as "stood up, gathering bearings")
 - New sprite characters — `W` (skateboard wood), `w` (wheel — rendered as dark circle), `D` (dumbbell metal), `H` (headphones), enabling the creative activity poses
 - Expand-mode typography overhaul — H2 headings now have a Claude-orange accent bar on the left; real size hierarchy (body 15pt, H3 +2, H2 +5 bold, H1 +8 bold) with `-0.3pt` tracking; 1.45x line-spacing for comfortable long reads; inline code pills (subtle gray background instead of universal orange); language-tagged fenced code blocks with left-border accent; blockquotes get matching left-border treatment; refined `‣` bullets at dim white instead of loud orange; per-paragraph top margins so headings get real section breaks
-- Notification `tmux_pane` plumbing — `NotificationEvent` now carries the originating pane; `BlipHooks` injects `$TMUX_PANE`; `apply(notification:)` threads it to `recordSessionStart` so the synthetic scan entry is replaced rather than duplicated
+- Notification `tmux_pane` plumbing — `NotificationEvent` now carries the originating pane; `VibeHooks` injects `$TMUX_PANE`; `apply(notification:)` threads it to `recordSessionStart` so the synthetic scan entry is replaced rather than duplicated
 
 ### Fixed
 
-- CWD encoding bug — `transcriptPath` / `latestTranscriptPath` now replace both `/` AND `.` with `-` (Claude Code encodes both characters this way). Previously any project with a dot in its path (`blip.vim`, `site.com`) had transcript lookups silently fail → `isActivelyWorking` fell through → pet showed idle while working
+- CWD encoding bug — `transcriptPath` / `latestTranscriptPath` now replace both `/` AND `.` with `-` (Claude Code encodes both characters this way). Previously any project with a dot in its path (`vibe.vim`, `site.com`) had transcript lookups silently fail → `isActivelyWorking` fell through → pet showed idle while working
 - Duplicate session rows in overview — `apply(notification:)` now passes `tmuxPane` to `recordSessionStart`, so `replaceSynthetic` correctly drops the scan placeholder instead of leaving real-entry + synthetic-entry coexisting
 - Pet "teleport on idle entry" — every walking cycle now resets relative to `walkStart` (not absolute `Date.now`); opt out of the body-level `.animation(transitionAnimation, value: model.state)` via `.transaction { $0.animation = nil }` on Pet so the matchedGeometryEffect doesn't animate position changes across headers
 - Pet "sliding in from outside the notch" on subsequent preview dismissals — matched-geometry-effect now uses `properties: .size` (not the default `.frame`) so position differences between opened/closed headers snap instead of animating; opacity fade hides any residual transition
@@ -155,7 +155,7 @@ After upgrading to 0.4.0: `blip install` once, grant Accessibility to **Blip.app
 - `PreToolUse` heartbeat — keeps `lastPing` fresh across long tool-heavy turns (best-effort; skipped silently when unavailable, e.g. in bypassPermissions mode)
 - Cross-session pet typing — pet stays in `typing` pose whenever any session is working, even while the notch shows another session's preview
 - Pet dwell intervals — pet pauses ~3.5s at each edge of its walk range instead of pacing continuously
-- `personalName` config — defaults the stop fallback message to `"{personalName}, your turn"`; set via `blip config set personalName <name>`
+- `personalName` config — defaults the stop fallback message to `"{personalName}, your turn"`; set via `vibe config set personalName <name>`
 - Laptop sprite beside pet in both closed and opened headers whenever any session is working
 - `SessionStart` hook registration — new sessions appear in the overview without waiting for the first prompt
 
@@ -179,15 +179,15 @@ After upgrading to 0.4.0: `blip install` once, grant Accessibility to **Blip.app
 
 ### Changed
 
-- Dedupe executable sibling resolution into shared `BlipCore.ExecutableLookup`
+- Dedupe executable sibling resolution into shared `VibeCore.ExecutableLookup`
 - Dedupe `composeSessionTag` across `AppModel` and `SessionRegistry`
 - Extract `measuringHeight(into:)` ViewModifier (3 call sites)
 - Cache `ISO8601DateFormatter`, `JSONDecoder`, and `JSONEncoder` on hot paths
-- Lowercase `blip` binary on Homebrew install (formula fix)
+- Lowercase `vibe` binary on Homebrew install (formula fix)
 
 ### Removed
 
-- Unused `handleExitPlanMode` and `formatAnswer` functions in BlipHooks
+- Unused `handleExitPlanMode` and `formatAnswer` functions in VibeHooks
 - Dead `fakeOptions` alias in AppModel
 
 ## [0.1.0] - 2026-04-20
@@ -203,21 +203,21 @@ After upgrading to 0.4.0: `blip install` once, grant Accessibility to **Blip.app
 - Multi-session carousel with page dots when 2+ sessions finish within a 30-second window
 - Animated walking pet (idle / working / face-content / celebrate)
 - Byte-perfect install/uninstall of `~/.claude/settings.json` via manifest-backed absorbs
-- Configurable via `blip config` (display, logLevel, menuBarEnabled, stopFallbackMessage)
-- Homebrew install via `alkautsarf/tap` (head-only strategy)
+- Configurable via `vibe config` (display, logLevel, menuBarEnabled, stopFallbackMessage)
+- Homebrew install via `SyaugiAlkaf/tap` (head-only strategy)
 
-[0.5.1]: https://github.com/alkautsarf/blip/releases/tag/v0.5.1
-[0.5.0]: https://github.com/alkautsarf/blip/releases/tag/v0.5.0
-[0.4.4]: https://github.com/alkautsarf/blip/releases/tag/v0.4.4
-[0.4.3]: https://github.com/alkautsarf/blip/releases/tag/v0.4.3
-[0.4.2]: https://github.com/alkautsarf/blip/releases/tag/v0.4.2
-[0.4.1]: https://github.com/alkautsarf/blip/releases/tag/v0.4.1
-[0.4.0]: https://github.com/alkautsarf/blip/releases/tag/v0.4.0
-[0.3.4]: https://github.com/alkautsarf/blip/releases/tag/v0.3.4
-[0.3.3]: https://github.com/alkautsarf/blip/releases/tag/v0.3.3
-[0.3.2]: https://github.com/alkautsarf/blip/releases/tag/v0.3.2
-[0.3.1]: https://github.com/alkautsarf/blip/releases/tag/v0.3.1
-[0.3.0]: https://github.com/alkautsarf/blip/releases/tag/v0.3.0
-[0.2.0]: https://github.com/alkautsarf/blip/releases/tag/v0.2.0
-[0.1.1]: https://github.com/alkautsarf/blip/releases/tag/v0.1.1
-[0.1.0]: https://github.com/alkautsarf/blip/releases/tag/v0.1.0
+[0.5.1]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.5.1
+[0.5.0]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.5.0
+[0.4.4]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.4.4
+[0.4.3]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.4.3
+[0.4.2]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.4.2
+[0.4.1]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.4.1
+[0.4.0]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.4.0
+[0.3.4]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.3.4
+[0.3.3]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.3.3
+[0.3.2]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.3.2
+[0.3.1]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.3.1
+[0.3.0]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.3.0
+[0.2.0]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.2.0
+[0.1.1]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.1.1
+[0.1.0]: https://github.com/SyaugiAlkaf/vibe/releases/tag/v0.1.0
